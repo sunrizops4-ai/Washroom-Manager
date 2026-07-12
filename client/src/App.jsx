@@ -2,10 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Toaster, toast } from 'react-hot-toast';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
 import { CircleUserRound, DoorOpen, FileText, ShieldCheck } from 'lucide-react';
-
-const socket = io('http://localhost:4000', { transports: ['websocket', 'polling'] });
 
 function App() {
   const navigate = useNavigate();
@@ -36,9 +33,8 @@ function App() {
       }
     };
     loadState();
-    socket.on('state', (next) => setState({ ...next, reports: next.reports || [], employees: next.employees || [], activeEmployees: next.activeEmployees || [] }));
-    socket.emit('request-state');
-    return () => socket.off('state');
+    const poller = setInterval(loadState, 1500);
+    return () => clearInterval(poller);
   }, []);
 
   useEffect(() => {

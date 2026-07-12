@@ -11,7 +11,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init --skip-generate"
+    "prisma:generate:vercel": "prisma generate --schema=prisma/schema.vercel.prisma",
+    "prisma:push:vercel": "prisma db push --schema=prisma/schema.vercel.prisma --skip-generate",
+    "prisma:migrate": "prisma migrate dev --name init --skip-generate",
+    "vercel-build": "npm run prisma:generate:vercel && npm run prisma:push:vercel && vite build"
   },
   "dependencies": {
     "@prisma/client": "^6.7.0",

@@ -8,7 +8,8 @@ import { PrismaClient } from '@prisma/client';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const prisma = new PrismaClient();
+const prisma = globalThis.__washroomPrisma || new PrismaClient();
+globalThis.__washroomPrisma = prisma;
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -19,6 +20,8 @@ const io = new Server(server, {
 
 app.use(cors());
 app.use(express.json());
+
+let initPromise;
 
 async function ensureState() {
   let state = await prisma.queueState.findFirst();
@@ -92,6 +95,10 @@ async function emitState() {
   io.emit('state', snapshot);
   return snapshot;
 }
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
 
 app.get('/api/employees', async (_req, res) => {
   const employees = await getEmployees();
@@ -358,9 +365,11 @@ app.get('/api/admin/stats', async (_req, res) => {
   res.json({ visits, avgDuration, longestVisit, mostFrequentUser, queueLength: JSON.parse(state.queue || '[]').length, currentUser: state.currentUser, reportCount: JSON.parse(state.reports || '[]').length });
 });
 
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(__dirname, '../dist/index.html'));
-});
+if (!process.env.VERCEL) {
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(__dirname, '../dist/index.html'));
+  });
+}
 
 io.on('connection', (socket) => {
   socket.emit('state', {
@@ -378,17 +387,30 @@ io.on('connection', (socket) => {
   });
 });
 
+export async function init() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await prisma.$connect();
+      await ensureDefaultEmployees();
+      await ensureState();
+    })();
+  }
+  return initPromise;
+}
+
 async function start() {
-  await prisma.$connect();
-  await ensureDefaultEmployees();
-  await ensureState();
+  await init();
   const port = Number(process.env.PORT) || 4000;
   server.listen(port, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${port}`);
   });
 }
 
-start().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+export default app;
